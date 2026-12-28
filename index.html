@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050307">
+  <title>Для Виктории ❤️</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <main class="app">
+    <div class="noise"></div>
+    <section id="intro" class="screen intro">
+      <div class="system">SYSTEM INITIALIZING<span class="dots"></span></div>
+      <div class="intro-content">
+        <div class="tiny-heart">♥</div>
+        <p class="eyebrow">PERSONAL MESSAGE // 001</p>
+        <h1>Для тебя,<br><em>Виктория</em></h1>
+        <p class="intro-copy">Я приготовил кое-что особенное.<br>Открой, когда будешь готова.</p>
+        <button id="openBtn" class="primary-btn">Секретное сообщение <span>↗</span></button>
+      </div>
+      <div class="bottom-note">MADE WITH LOVE · JUST FOR YOU</div>
+    </section>
+
+    <section id="heartScreen" class="screen heart-screen hidden">
+      <header class="topline"><span>VIKTORIA.EXE</span><span class="live-dot">● ONLINE</span></header>
+      <div class="heart-wrap">
+        <canvas id="heartCanvas" aria-label="Сердце из признаний на разных языках"></canvas>
+        <div class="heart-hint">КОСНИСЬ СЕРДЦА</div>
+      </div>
+      <div class="caption">
+        <p class="eyebrow">ONE FEELING · MANY LANGUAGES</p>
+        <h2>Ты — моё самое<br><em>любимое слово.</em></h2>
+        <p>На любом языке мира.</p>
+      </div>
+      <div class="bottom-note">♥ ДЛЯ ВИКТОРИИ ♥</div>
+    </section>
+
+    <section id="message" class="message-overlay hidden" role="dialog" aria-modal="true">
+      <div class="message-card">
+        <button id="closeBtn" class="close-btn" aria-label="Закрыть">×</button>
+        <div class="message-heart">♥</div>
+        <p class="eyebrow">МОЁ ПРИЗНАНИЕ</p>
+        <h2>Виктория,</h2>
+        <p class="love-text">сколько бы языков ни существовало в мире, на каждом из них я хочу сказать тебе одно:</p>
+        <div class="final-love">Я ТЕБЯ ЛЮБЛЮ</div>
+        <p class="signature">И это чувство не нуждается в переводе. ❤️</p>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
