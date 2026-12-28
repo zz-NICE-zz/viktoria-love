@@ -1,0 +1,218 @@
+(() => {
+  const tg = window.Telegram?.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  const intro = document.getElementById('intro');
+  const heartScreen = document.getElementById('heartScreen');
+  const message = document.getElementById('message');
+  const canvas = document.getElementById('heartCanvas');
+  const ctx = canvas.getContext('2d');
+  const phrases = [
+    'Я тебя люблю','I love you','Je t’aime','Te amo','Ich liebe dich','Ti amo',
+    '愛してる','사랑해','我爱你','أحبك','Σ’ αγαπώ','Seni seviyorum',
+    'Я кохаю тебе','אני אוהב אותך','मैं तुमसे प्यार करता हूँ','ผมรักคุณ',
+    'Kocham cię','Eu te amo','Ik hou van jou','Jeg elsker deg',
+    'Jag älskar dig','Mahal kita','Nakupenda','אני אוהבת אותך',
+    'Люблю тебя','Amo-te','אני אוהב אותך','আমি তোমাকে ভালোবাসি',
+    'Te iubesc','Volim te','Miluji tě','愛してるよ','Я тебя обожаю'
+  ];
+  let points = [], particles = [], raf = 0, started = false, startTime = 0;
+  let w = 0, h = 0, dpr = 1;
+
+  function heartPoint(t, scale) {
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = -(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));
+    return {x:x*scale, y:y*scale};
+  }
+  function buildPoints() {
+    points = [];
+    const scale = Math.min(w/38, h/35) * .88;
+    // Dense interior sampling plus a brighter outer contour.
+    for (let i=0;i<1900;i++) {
+      const t = Math.random()*Math.PI*2;
+      const p = heartPoint(t,1);
+      const shrink = Math.sqrt(Math.random()) * .96;
+      points.push({x:w/2+p.x*scale*shrink, y:h/2+p.y*scale*shrink,
+        phrase:phrases[Math.floor(Math.random()*phrases.length)], edge:shrink>.88});
+    }
+    for (let i=0;i<440;i++) {
+      const t = Math.random()*Math.PI*2, p=heartPoint(t,1);
+      points.push({x:w/2+p.x*scale, y:h/2+p.y*scale,
+        phrase:phrases[Math.floor(Math.random()*phrases.length)], edge:true});
+    }
+    particles = points.map(p=>({x:Math.random()*w,y:Math.random()*h,tx:p.x,ty:p.y,
+      phrase:p.phrase,edge:p.edge,delay:Math.random()*900,seed:Math.random()*6.28}));
+  }
+  function resize() {
+    const r=canvas.getBoundingClientRect(); dpr=Math.min(devicePixelRatio||1,2);
+    w=r.width; h=r.height; canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0); buildPoints();
+  }
+  function draw(now) {
+    ctx.clearRect(0,0,w,h);
+    const elapsed=now-startTime;
+    const progress=Math.min(1,Math.max(0,(elapsed-150)/2300));
+    const ease=1-Math.pow(1-progress,3);
+    const pulse=1+Math.sin(now*.0018)*.012;
+    // faint halo
+    const glow=ctx.createRadialGradient(w/2,h/2,10,w/2,h/2,Math.min(w,h)*.48);
+    glow.addColorStop(0,'rgba(255,20,78,.10)');glow.addColorStop(1,'rgba(255,20,78,0)');
+    ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+    particles.forEach((p,i)=>{
+      const local=Math.max(0,Math.min(1,(elapsed-p.delay)/1900));
+      const e=1-Math.pow(1-local,3);
+      const driftX=Math.sin(now*.0005+p.seed)*2.5;
+      const driftY=Math.cos(now*.0006+p.seed)*2.5;
+      const x=(Math.random()<0 ? 0 : (w*.5+(p.x-w*.5)*(1-e)+ (p.tx-w*.5)*e*pulse))+driftX*e;
+      const y=(h*.5+(p.y-h*.5)*(1-e)+(p.ty-h*.5)*e*pulse)+driftY*e;
+      const alpha=.25+e*.75;
+      ctx.globalAlpha=alpha;
+      ctx.font=`${p.edge?'500':'400'} ${Math.max(6,Math.min(10,w*.022))}px Arial, sans-serif`;
+      ctx.fillStyle=p.edge?'#ff8ca9':(i%4===0?'#ff477e':'#d94b73');
+      ctx.shadowColor='#ff174f';ctx.shadowBlur=p.edge?8:3;
+      ctx.fillText(p.phrase,x,y);
+    });
+    ctx.globalAlpha=1;ctx.shadowBlur=0;
+    raf=requestAnimationFrame(draw);
+  }
+  document.getElementById('openBtn').addEventListener('click',()=>{
+    intro.classList.add('hidden');heartScreen.classList.remove('hidden');
+    if(!started){started=true;resize();startTime=performance.now();raf=requestAnimationFrame(draw);}
+  });
+  function showMessage(){message.classList.remove('hidden');if(tg)tg.HapticFeedback?.impactOccurred('light');}
+  function hideMessage(){message.classList.add('hidden');}
+  canvas.addEventListener('click',showMessage);
+  document.getElementById('closeBtn').addEventListener('click',hideMessage);
+  message.addEventListener('click',e=>{if(e.target===message)hideMessage();});
+  window.addEventListener('resize',()=>{if(started)resize();});
+  window.addEventListener('beforeunload',()=>cancelAnimationFrame(raf));
+})();
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050307">
+  <title>Для Виктории ❤️</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <main class="app">
+    <div class="noise"></div>
+    <section id="intro" class="screen intro">
+      <div class="system">SYSTEM INITIALIZING<span class="dots"></span></div>
+      <div class="intro-content">
+        <div class="tiny-heart">♥</div>
+        <p class="eyebrow">PERSONAL MESSAGE // 001</p>
+        <h1>Для тебя,<br><em>Виктория</em></h1>
+        <p class="intro-copy">Я приготовил кое-что особенное.<br>Открой, когда будешь готова.</p>
+        <button id="openBtn" class="primary-btn">Секретное сообщение <span>↗</span></button>
+      </div>
+      <div class="bottom-note">MADE WITH LOVE · JUST FOR YOU</div>
+    </section>
+
+    <section id="heartScreen" class="screen heart-screen hidden">
+      <header class="topline"><span>VIKTORIA.EXE</span><span class="live-dot">● ONLINE</span></header>
+      <div class="heart-wrap">
+        <canvas id="heartCanvas" aria-label="Сердце из признаний на разных языках"></canvas>
+        <div class="heart-hint">КОСНИСЬ СЕРДЦА</div>
+      </div>
+      <div class="caption">
+        <p class="eyebrow">ONE FEELING · MANY LANGUAGES</p>
+        <h2>Ты — моё самое<br><em>любимое слово.</em></h2>
+        <p>На любом языке мира.</p>
+      </div>
+      <div class="bottom-note">♥ ДЛЯ ВИКТОРИИ ♥</div>
+    </section>
+
+    <section id="message" class="message-overlay hidden" role="dialog" aria-modal="true">
+      <div class="message-card">
+        <button id="closeBtn" class="close-btn" aria-label="Закрыть">×</button>
+        <div class="message-heart">♥</div>
+        <p class="eyebrow">МОЁ ПРИЗНАНИЕ</p>
+        <h2>Виктория,</h2>
+        <p class="love-text">сколько бы языков ни существовало в мире, на каждом из них я хочу сказать тебе одно:</p>
+        <div class="final-love">Я ТЕБЯ ЛЮБЛЮ</div>
+        <p class="signature">И это чувство не нуждается в переводе. ❤️</p>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
+# Виктория — Telegram Mini App ❤️
+
+Небольшой романтический Telegram Mini App: экран-приглашение, анимация сердца из фраз «Я тебя люблю» на разных языках и отдельное признание при нажатии на сердце.
+
+## Что внутри
+- `index.html` — разметка и Telegram Web App SDK
+- `style.css` — оформление и адаптация под телефон
+- `app.js` — генерация анимированного сердца на Canvas
+
+## Запуск локально
+Откройте папку в редакторе и запустите любой статический сервер, например:
+```bash
+python -m http.server 8000
+```
+Затем откройте `http://localhost:8000`. Для теста внутри Telegram нужна публичная HTTPS-ссылка.
+
+## Подключение к Telegram
+1. Создайте бота через `@BotFather` командой `/newbot`.
+2. Разместите содержимое этой папки на HTTPS-хостинге (например, GitHub Pages, Netlify или Vercel).
+3. В `@BotFather` откройте настройки бота → **Bot Settings** → **Menu Button** и укажите URL опубликованного сайта.
+4. Отправьте девушке ссылку на бота. В меню бота появится кнопка открытия Mini App.
+
+## Что можно изменить
+- Текст признания находится в `index.html`, внутри блока `#message`.
+- Список языков — массив `phrases` в `app.js`.
+- Цвета и размеры — переменные и стили в `style.css`.
+
+Примечание: фразы представлены распространёнными вариантами перевода, а не исчерпывающим списком всех языков мира. Некоторые варианты зависят от пола говорящего и адресата.
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@300;400;500;600;700;800&display=swap');
+:root{color-scheme:dark;--pink:#ff477e;--red:#ff174f;--muted:#9c8791}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:#050307;color:#fff;font-family:Manrope,system-ui,sans-serif;overflow:hidden}
+body{min-height:100svh}
+.app{position:relative;width:100%;height:100svh;min-height:560px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#190811 0%,#09050a 42%,#030204 100%)}
+.noise{pointer-events:none;position:absolute;inset:0;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E")}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center}
+.hidden{display:none!important}
+.intro{justify-content:center;padding:30px 26px}
+.system,.eyebrow,.bottom-note,.topline,.heart-hint{font-family:'DM Mono',monospace;letter-spacing:.14em}
+.system{position:absolute;top:max(28px,env(safe-area-inset-top));font-size:10px;color:#a38b95}
+.dots:after{content:'...';animation:dots 1.2s steps(4,end) infinite}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%,100%{content:'...'}}
+.intro-content{text-align:center;width:100%;max-width:420px;animation:rise 1.2s ease both}
+.tiny-heart{font-size:35px;color:var(--pink);text-shadow:0 0 22px #ff174f;animation:pulse 1.8s infinite;margin-bottom:24px}
+.eyebrow{font-size:9px;color:#c47a91;margin:0 0 17px}
+h1{font-size:clamp(43px,12vw,65px);line-height:1.04;letter-spacing:-.06em;margin:0;font-weight:700}
+h1 em,.caption h2 em{font-style:normal;color:#ff6b91}
+.intro-copy{color:#b6a4ac;font-size:13px;line-height:1.8;margin:24px 0 32px}
+.primary-btn{border:1px solid rgba(255,93,135,.55);border-radius:3px;padding:16px 21px;background:linear-gradient(110deg,rgba(255,40,91,.18),rgba(120,12,48,.12));color:#fff;font:500 12px Manrope;letter-spacing:.04em;box-shadow:0 0 30px #ff174f16;cursor:pointer}
+.primary-btn span{margin-left:20px;color:#ff789b}
+.bottom-note{position:absolute;bottom:max(25px,env(safe-area-inset-bottom));font-size:8px;color:#74515e}
+.heart-screen{padding: max(26px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom))}
+.topline{width:100%;display:flex;justify-content:space-between;font-size:9px;color:#997c88}
+.live-dot{color:#ff6b91}
+.heart-wrap{position:relative;width:min(94vw,520px);height:min(58vh,540px);margin:auto 0 0;display:flex;align-items:center;justify-content:center}
+canvas{width:100%;height:100%;display:block;cursor:pointer;touch-action:manipulation}
+.heart-hint{position:absolute;bottom:2px;font-size:8px;color:#b2768b;opacity:.8;pointer-events:none;animation:blink 2s infinite}
+.caption{text-align:center;margin:14px 0 auto}
+.caption h2{font-size:clamp(25px,7vw,37px);line-height:1.18;letter-spacing:-.045em;margin:0 0 8px}
+.caption>p:last-child{font-size:12px;color:#a9909b;margin:0}
+.message-overlay{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:22px;background:#030105d9;backdrop-filter:blur(12px);animation:fade .35s ease}
+.message-card{position:relative;width:min(100%,390px);padding:42px 25px 35px;text-align:center;border:1px solid #ff477e55;background:linear-gradient(145deg,#1c0912,#0b060d 70%);box-shadow:0 0 70px #ff174f20}
+.close-btn{position:absolute;right:13px;top:8px;border:0;background:none;color:#b78a9b;font-size:30px;cursor:pointer}
+.message-heart{font-size:38px;color:#ff477e;text-shadow:0 0 24px #ff174f;margin-bottom:17px;animation:pulse 1.7s infinite}
+.message-card h2{font-size:38px;letter-spacing:-.05em;margin:0 0 12px}
+.love-text{font-size:14px;line-height:1.8;color:#c8b3bd;margin:0 auto 23px;max-width:290px}
+.final-love{font-size:clamp(21px,6vw,29px);font-weight:800;letter-spacing:.06em;color:#ff638d;text-shadow:0 0 24px #ff174f80}
+.signature{font-size:12px;color:#b99eaa;margin:22px 0 0}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.13);filter:brightness(1.3)}}
+@keyframes blink{0%,100%{opacity:.35}50%{opacity:1}}
+@media(min-width:700px){.heart-wrap{height:58vh}.caption{margin-top:5px}}
+@media(max-height:650px){.heart-wrap{height:48vh}.caption h2{font-size:25px}.heart-hint{bottom:-2px}}
