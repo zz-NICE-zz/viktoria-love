@@ -27,21 +27,62 @@
   function buildPoints() {
     points = [];
     const scale = Math.min(w/38, h/35) * .88;
-    // Dense interior sampling plus a brighter outer contour.
-    for (let i=0;i<1900;i++) {
-      const t = Math.random()*Math.PI*2;
-      const p = heartPoint(t,1);
-      const shrink = Math.sqrt(Math.random()) * .96;
-      points.push({x:w/2+p.x*scale*shrink, y:h/2+p.y*scale*shrink,
-        phrase:phrases[Math.floor(Math.random()*phrases.length)], edge:shrink>.88});
+    const fontSize = Math.max(8, Math.min(11, w * .027));
+    const lineGap = fontSize * 2.15;
+    const uniquePhrases = [...new Set(phrases)];
+    const rows = [];
+
+    // Find the heart's horizontal bounds at each text row.
+    const top = -16 * scale * .82;
+    const bottom = 17 * scale * .82;
+    for (let y = top; y <= bottom; y += lineGap) {
+      const xs = [];
+      for (let s = 0; s <= 720; s++) {
+        const p = heartPoint((s / 720) * Math.PI * 2, scale);
+        if (Math.abs(p.y - y) < lineGap * .48) xs.push(p.x);
+      }
+      if (xs.length > 1) rows.push({ y, left: Math.min(...xs) + 8, right: Math.max(...xs) - 8 });
     }
-    for (let i=0;i<440;i++) {
-      const t = Math.random()*Math.PI*2, p=heartPoint(t,1);
-      points.push({x:w/2+p.x*scale, y:h/2+p.y*scale,
-        phrase:phrases[Math.floor(Math.random()*phrases.length)], edge:true});
-    }
-    particles = points.map(p=>({x:Math.random()*w,y:Math.random()*h,tx:p.x,ty:p.y,
-      phrase:p.phrase,edge:p.edge,delay:Math.random()*900,seed:Math.random()*6.28}));
+
+    // Fill every horizontal band of the heart, repeating phrases as needed.
+    ctx.font = `500 ${fontSize}px Arial, sans-serif`;
+    let phraseIndex = 0;
+    rows.forEach((row, rowIndex) => {
+      const available = row.right - row.left;
+      if (available < fontSize * 2.5) return;
+
+      const gap = fontSize * 1.15;
+      const chosen = [];
+      let used = 0;
+      let safety = 0;
+      while (safety < 200) {
+        const phrase = uniquePhrases[phraseIndex % uniquePhrases.length];
+        const width = ctx.measureText(phrase).width;
+        const nextWidth = used + (chosen.length ? gap : 0) + width;
+        if (nextWidth > available) break;
+        chosen.push({ phrase, width });
+        used = nextWidth;
+        phraseIndex++;
+        safety++;
+      }
+
+      // Center the packed line inside this row's actual heart width.
+      let x = w / 2 + row.left + (available - used) / 2;
+      chosen.forEach(item => {
+        points.push({
+          x,
+          y: h / 2 + row.y,
+          phrase: item.phrase,
+          edge: rowIndex < 2 || rowIndex > rows.length - 3
+        });
+        x += item.width + gap;
+      });
+    });
+    particles = points.map(p => ({
+      x: Math.random() * w, y: Math.random() * h,
+      tx: p.x, ty: p.y, phrase: p.phrase, edge: p.edge,
+      delay: Math.random() * 500, seed: Math.random() * 6.28
+    }));
   }
   function resize() {
     const r=canvas.getBoundingClientRect(); dpr=Math.min(devicePixelRatio||1,2);
@@ -49,31 +90,40 @@
     ctx.setTransform(dpr,0,0,dpr,0,0); buildPoints();
   }
   function draw(now) {
-    ctx.clearRect(0,0,w,h);
-    const elapsed=now-startTime;
-    const progress=Math.min(1,Math.max(0,(elapsed-150)/2300));
-    const ease=1-Math.pow(1-progress,3);
-    const pulse=1+Math.sin(now*.0018)*.012;
-    // faint halo
-    const glow=ctx.createRadialGradient(w/2,h/2,10,w/2,h/2,Math.min(w,h)*.48);
-    glow.addColorStop(0,'rgba(255,20,78,.10)');glow.addColorStop(1,'rgba(255,20,78,0)');
-    ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
-    particles.forEach((p,i)=>{
-      const local=Math.max(0,Math.min(1,(elapsed-p.delay)/1900));
-      const e=1-Math.pow(1-local,3);
-      const driftX=Math.sin(now*.0005+p.seed)*2.5;
-      const driftY=Math.cos(now*.0006+p.seed)*2.5;
-      const x=(Math.random()<0 ? 0 : (w*.5+(p.x-w*.5)*(1-e)+ (p.tx-w*.5)*e*pulse))+driftX*e;
-      const y=(h*.5+(p.y-h*.5)*(1-e)+(p.ty-h*.5)*e*pulse)+driftY*e;
-      const alpha=.25+e*.75;
-      ctx.globalAlpha=alpha;
-      ctx.font=`${p.edge?'500':'400'} ${Math.max(6,Math.min(10,w*.022))}px Arial, sans-serif`;
-      ctx.fillStyle=p.edge?'#ff8ca9':(i%4===0?'#ff477e':'#d94b73');
-      ctx.shadowColor='#ff174f';ctx.shadowBlur=p.edge?8:3;
-      ctx.fillText(p.phrase,x,y);
+    ctx.clearRect(0, 0, w, h);
+    const elapsed = now - startTime;
+    const progress = Math.min(1, Math.max(0, (elapsed - 150) / 1900));
+    const ease = 1 - Math.pow(1 - progress, 3);
+
+    const scale = Math.min(w/38, h/35) * .88;
+    ctx.save();
+    ctx.beginPath();
+    for (let step = 0; step <= 240; step++) {
+      const p = heartPoint((step / 240) * Math.PI * 2, scale);
+      const x = w / 2 + p.x, y = h / 2 + p.y;
+      if (step === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.clip();
+
+    particles.forEach((p, i) => {
+      const local = Math.max(0, Math.min(1, (elapsed - p.delay) / 1500));
+      const e = 1 - Math.pow(1 - local, 3);
+      const x = w / 2 + (p.x - w / 2) * (1 - e) + (p.tx - w / 2) * e;
+      const y = h / 2 + (p.y - h / 2) * (1 - e) + (p.ty - h / 2) * e;
+
+      ctx.globalAlpha = .35 + e * .65;
+      ctx.font = `500 ${Math.max(8, Math.min(11, w * .027))}px Arial, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = p.edge ? '#ff8ca9' : '#f06b8d';
+      ctx.shadowBlur = 0;
+      ctx.fillText(p.phrase, x, y);
     });
-    ctx.globalAlpha=1;ctx.shadowBlur=0;
-    raf=requestAnimationFrame(draw);
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    raf = requestAnimationFrame(draw);
   }
   document.getElementById('openBtn').addEventListener('click',()=>{
     intro.classList.add('hidden');heartScreen.classList.remove('hidden');
