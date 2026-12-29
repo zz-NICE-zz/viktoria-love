@@ -1,63 +1,32 @@
 (() => {
-  const tg=window.Telegram?.WebApp;
-  if(tg){tg.ready();tg.expand();}
-  const intro=document.getElementById('intro'), screen=document.getElementById('heartScreen');
-  const message=document.getElementById('message'), canvas=document.getElementById('heartCanvas');
-  const ctx=canvas.getContext('2d');
-  const phrases=['Я тебя люблю','I love you','Je t’aime','Te amo','Ich liebe dich','Ti amo','愛してる','사랑해','我爱你','أحبك','Σ’ αγαπώ','Seni seviyorum','Я кохаю тебе','אני אוהב אותך','मैं तुमसे प्यार करता हूँ','ผมรักคุณ','Kocham cię','Eu te amo','Ik hou van jou','Jeg elsker deg','Jag älskar dig','Mahal kita','Nakupenda','Te iubesc','Volim te','Miluji tě','愛してるよ','আমি তোমাকে ভালোবাসি','Люблю тебя'];
-  let dots=[],raf=0,started=false,start=0,w=0,h=0,dpr=1,path;
-  function curve(t){return {x:16*Math.sin(t)**3,y:-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))};}
-  function outline(scale){
-    const p=new Path2D(),n=720;
-    for(let i=0;i<=n;i++){const q=curve(i/n*Math.PI*2),x=w/2+q.x*scale,y=h/2+q.y*scale;i?p.lineTo(x,y):p.moveTo(x,y);}
-    p.closePath();return p;
-  }
-  function inside(x,y,s){
-    let hit=false,prev=curve(0),x1=w/2+prev.x*s,y1=h/2+prev.y*s;
-    for(let i=1;i<=360;i++){const q=curve(i/360*Math.PI*2),x2=w/2+q.x*s,y2=h/2+q.y*s;
-      if((y1>y)!==(y2>y) && x<(x2-x1)*(y-y1)/(y2-y1)+x1)hit=!hit;
-      x1=x2;y1=y2;
-    }return hit;
-  }
-  function build(){
-    dots=[];const s=Math.min(w/36,h/31)*.88;path=outline(s);
-    const gap=Math.max(10,Math.min(14,w*.027));let row=0;
-    for(let y=h/2-14*s;y<=h/2+14*s;y+=gap){
-      for(let x=w/2-17*s+(row%2)*gap/2;x<=w/2+17*s;x+=gap){
-        if(inside(x,y,s))dots.push({x,y,phrase:phrases[dots.length%phrases.length],sx:Math.random()*w,sy:Math.random()*h,delay:Math.random()*500,seed:Math.random()*6.28,edge:!inside(x,y,s*.91)});
-      }row++;
-    }
-  }
-  function resize(){
-    const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);w=r.width;h=r.height;
-    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);build();
-  }
-  function draw(now){
-    ctx.clearRect(0,0,w,h);const elapsed=now-start,pulse=1+Math.sin(now*.0017)*.009;
-    const glow=ctx.createRadialGradient(w/2,h/2,8,w/2,h/2,Math.min(w,h)*.48);
-    glow.addColorStop(0,'rgba(255,20,78,.12)');glow.addColorStop(1,'rgba(255,20,78,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
-    ctx.save();ctx.clip(path);
-    dots.forEach((p,i)=>{
-      const v=Math.max(0,Math.min(1,(elapsed-p.delay)/1900)),e=1-(1-v)**3;
-      const x=p.sx+(p.x-p.sx)*e+Math.sin(now*.00055+p.seed)*1.1*e;
-      const y=p.sy+(p.y-p.sy)*e+Math.cos(now*.0006+p.seed)*1.1*e;
-      const size=Math.max(6,Math.min(9,w*.020));
-      ctx.globalAlpha=.22+e*.78;ctx.font=`${p.edge?'600':'400'} ${size}px Arial,sans-serif`;
-      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=p.edge?'#ff91ad':(i%4===0?'#ff477e':'#df5279');
-      ctx.shadowColor='#ff174f';ctx.shadowBlur=p.edge?8:3;
-      ctx.fillText(p.phrase,w/2+(x-w/2)*pulse,h/2+(y-h/2)*pulse,size*8.5);
-    });
-    ctx.restore();ctx.save();ctx.strokeStyle='rgba(255,91,132,.48)';ctx.lineWidth=1.1;ctx.shadowColor='#ff174f';ctx.shadowBlur=15;ctx.stroke(path);ctx.restore();
-    ctx.globalAlpha=1;ctx.shadowBlur=0;raf=requestAnimationFrame(draw);
-  }
-  document.getElementById('openBtn').addEventListener('click',()=>{
-    intro.classList.add('hidden');screen.classList.remove('hidden');
-    if(!started){started=true;resize();start=performance.now();raf=requestAnimationFrame(draw);}
-  });
-  const show=()=>{message.classList.remove('hidden');if(tg)tg.HapticFeedback?.impactOccurred('light');};
-  const hide=()=>message.classList.add('hidden');
-  canvas.addEventListener('click',show);document.getElementById('closeBtn').addEventListener('click',hide);
-  message.addEventListener('click',e=>{if(e.target===message)hide();});
-  window.addEventListener('resize',()=>{if(started)resize();});
-  window.addEventListener('beforeunload',()=>cancelAnimationFrame(raf));
+const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();}
+const intro=document.getElementById('intro'),screen=document.getElementById('heartScreen'),msg=document.getElementById('message'),canvas=document.getElementById('heartCanvas'),ctx=canvas.getContext('2d');
+const phrases=['Я тебя люблю','I love you','Te amo','Je t’aime','Ich liebe dich','Ti amo','愛してる','사랑해','我爱你','أحبك','Seni seviyorum','Kocham cię','Eu te amo','Ik hou van jou','Mahal kita','Te iubesc'];
+let labels=[],raf=0,started=false,start=0,w=0,h=0,dpr=1;
+function point(t){return{x:16*Math.sin(t)**3,y:-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))};}
+function build(){
+ labels=[];const s=Math.min(w/38,h/34)*.88,n=2400,curve=[],lens=[0];
+ for(let i=0;i<=n;i++){const p=point(i/n*Math.PI*2);curve.push({x:w/2+p.x*s,y:h/2+p.y*s});if(i){const a=curve[i-1],b=curve[i];lens.push(lens[i-1]+Math.hypot(b.x-a.x,b.y-a.y));}}
+ const perimeter=lens[n],fs=Math.max(9,Math.min(12,w*.027)),gap=7;ctx.font=`600 ${fs}px Arial,sans-serif`;
+ let d=0,k=0;
+ while(d<perimeter){
+  const phrase=phrases[k%phrases.length],tw=ctx.measureText(phrase).width,at=d+tw/2;let lo=1,hi=lens.length-1;
+  while(lo<hi){const m=(lo+hi)>>1;if(lens[m]<at)lo=m+1;else hi=m;}
+  const i=lo,a=curve[i-1],b=curve[i],f=(at-lens[i-1])/Math.max(1,lens[i]-lens[i-1]);
+  let angle=Math.atan2(b.y-a.y,b.x-a.x);if(angle>Math.PI/2)angle-=Math.PI;if(angle< -Math.PI/2)angle+=Math.PI;
+  labels.push({phrase,x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,angle,fs,sx:Math.random()*w,sy:Math.random()*h,delay:Math.random()*450});
+  d+=tw+gap;k++;
+ }
+}
+function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);w=r.width;h=r.height;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);build();}
+function draw(now){
+ ctx.clearRect(0,0,w,h);const elapsed=now-start;
+ const g=ctx.createRadialGradient(w/2,h/2,8,w/2,h/2,Math.min(w,h)*.46);g.addColorStop(0,'rgba(255,0,35,.07)');g.addColorStop(1,'rgba(255,0,35,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ labels.forEach(p=>{const v=Math.max(0,Math.min(1,(elapsed-p.delay)/1750)),e=1-(1-v)**3,x=p.sx+(p.x-p.sx)*e,y=p.sy+(p.y-p.sy)*e;
+ ctx.save();ctx.translate(w/2+(x-w/2),h/2+(y-h/2));ctx.rotate(p.angle);ctx.globalAlpha=.12+.88*e;ctx.font=`600 ${p.fs}px Arial,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ff1838';ctx.shadowColor='#ff001e';ctx.shadowBlur=7;ctx.fillText(p.phrase,0,0);ctx.restore();});
+ raf=requestAnimationFrame(draw);
+}
+document.getElementById('openBtn').addEventListener('click',()=>{intro.classList.add('hidden');screen.classList.remove('hidden');if(!started){started=true;resize();start=performance.now();raf=requestAnimationFrame(draw);}});
+const show=()=>{msg.classList.remove('hidden');if(tg)tg.HapticFeedback?.impactOccurred('light');},hide=()=>msg.classList.add('hidden');
+canvas.addEventListener('click',show);document.getElementById('closeBtn').addEventListener('click',hide);msg.addEventListener('click',e=>{if(e.target===msg)hide();});window.addEventListener('resize',()=>{if(started)resize();});window.addEventListener('beforeunload',()=>cancelAnimationFrame(raf));
 })();
